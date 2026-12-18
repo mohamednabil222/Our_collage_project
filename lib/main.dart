@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'models/product.dart';
+import 'data/products_data.dart';
 
 void main() {
   runApp(const SimpleStoreApp());
@@ -8,102 +10,12 @@ void main() {
 // 1. PRODUCT MODEL
 // ==========================================
 
-class Product {
-  final int id;
-  final String name;
-  final String category;
-  final String description;
-  final double price;
-  final String image;
-
-  const Product({
-    required this.id,
-    required this.name,
-    required this.category,
-    required this.description,
-    required this.price,
-    required this.image,
-  });
-}
 
 // ==========================================
 // 2. SAMPLE PRODUCTS
 // ==========================================
 
-const List<Product> products = [
-  Product(
-    id: 1,
-    name: 'Wireless Headphones',
-    category: 'Electronics',
-    description: 'High quality wireless headphones with clear sound.',
-    price: 59.99,
-    image:
-    'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500',
-  ),
-  Product(
-    id: 2,
-    name: 'Smart Watch',
-    category: 'Electronics',
-    description: 'Modern smartwatch for your daily activities.',
-    price: 89.99,
-    image:
-    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500',
-  ),
-  Product(
-    id: 3,
-    name: 'Running Shoes',
-    category: 'Fashion',
-    description: 'Comfortable shoes suitable for sports and walking.',
-    price: 74.50,
-    image:
-    'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500',
-  ),
-  Product(
-    id: 4,
-    name: 'Backpack',
-    category: 'Fashion',
-    description: 'Stylish backpack with enough space for your belongings.',
-    price: 39.99,
-    image:
-    'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=500',
-  ),
-  Product(
-    id: 5,
-    name: 'Camera',
-    category: 'Electronics',
-    description: 'Capture your favorite moments with high quality.',
-    price: 299.99,
-    image:
-    'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=500',
-  ),
-  Product(
-    id: 6,
-    name: 'Sunglasses',
-    category: 'Fashion',
-    description: 'Elegant sunglasses with a modern design.',
-    price: 25.00,
-    image:
-    'https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=500',
-  ),
-  Product(
-    id: 7,
-    name: 'Desk Lamp',
-    category: 'Home',
-    description: 'Modern lamp suitable for your desk and bedroom.',
-    price: 32.00,
-    image:
-    'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=500',
-  ),
-  Product(
-    id: 8,
-    name: 'Coffee Maker',
-    category: 'Home',
-    description: 'Prepare your favorite coffee at home.',
-    price: 119.99,
-    image:
-    'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=500',
-  ),
-];
+
 
 // ==========================================
 // 3. MAIN APP
