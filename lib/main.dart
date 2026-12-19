@@ -199,6 +199,7 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
 // HOME PAGE
 // --------------------------------------------------
 
+
 class StoreHomePage extends StatefulWidget {
   final Set<int> favorites;
   final Function(Product) onToggleFavorite;
@@ -216,6 +217,10 @@ class StoreHomePage extends StatefulWidget {
 }
 
 class _StoreHomePageState extends State<StoreHomePage> {
+  // Search controller
+  final TextEditingController searchController =
+  TextEditingController();
+
   String searchQuery = '';
   String selectedCategory = 'All';
 
@@ -226,19 +231,34 @@ class _StoreHomePageState extends State<StoreHomePage> {
     'Home',
   ];
 
+  // Filter products by search and category
   List<Product> get filteredProducts {
     return products.where((product) {
-      final matchesCategory = selectedCategory == 'All' ||
-          product.category == selectedCategory;
+      final query = searchQuery.trim().toLowerCase();
 
-      final matchesSearch = product.name
-          .toLowerCase()
-          .contains(searchQuery.toLowerCase());
+      final matchesSearch =
+          product.name.toLowerCase().contains(query) ||
+              product.category.toLowerCase().contains(query) ||
+              product.description.toLowerCase().contains(query);
 
-      return matchesCategory && matchesSearch;
+      final matchesCategory =
+          selectedCategory == 'All' ||
+              product.category == selectedCategory;
+
+      return matchesSearch && matchesCategory;
     }).toList();
   }
 
+  // Clear search
+  void clearSearch() {
+    searchController.clear();
+
+    setState(() {
+      searchQuery = '';
+    });
+  }
+
+  // Open product details
   void openProductDetails(Product product) {
     Navigator.push(
       context,
@@ -266,10 +286,19 @@ class _StoreHomePageState extends State<StoreHomePage> {
   }
 
   @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final displayedProducts = filteredProducts;
+
     return SafeArea(
       child: CustomScrollView(
         slivers: [
+          // Header
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
@@ -298,7 +327,8 @@ class _StoreHomePageState extends State<StoreHomePage> {
                     ),
                   ),
                   CircleAvatar(
-                    backgroundColor: primaryColor.withOpacity(0.1),
+                    backgroundColor:
+                    primaryColor.withOpacity(0.1),
                     child: IconButton(
                       icon: const Icon(
                         Icons.shopping_bag_outlined,
@@ -320,14 +350,21 @@ class _StoreHomePageState extends State<StoreHomePage> {
             ),
           ),
 
-          // Search
+          // Search field
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: TextField(
+                controller: searchController,
                 decoration: InputDecoration(
                   hintText: 'Search products...',
                   prefixIcon: const Icon(Icons.search),
+                  suffixIcon: searchQuery.isNotEmpty
+                      ? IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: clearSearch,
+                  )
+                      : null,
                   filled: true,
                   fillColor: Colors.white,
                   border: OutlineInputBorder(
@@ -358,7 +395,7 @@ class _StoreHomePageState extends State<StoreHomePage> {
             ),
           ),
 
-          // Categories
+          // Category filters
           SliverToBoxAdapter(
             child: SizedBox(
               height: 42,
@@ -379,7 +416,9 @@ class _StoreHomePageState extends State<StoreHomePage> {
                     selectedColor: primaryColor,
                     backgroundColor: Colors.white,
                     labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : Colors.black,
+                      color: isSelected
+                          ? Colors.white
+                          : Colors.black,
                     ),
                     onSelected: (_) {
                       setState(() {
@@ -392,43 +431,91 @@ class _StoreHomePageState extends State<StoreHomePage> {
             ),
           ),
 
-          // Products title
-          const SliverToBoxAdapter(
+          // Results title and count
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 22, 20, 12),
-              child: Text(
-                'Popular Products',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+              child: Row(
+                mainAxisAlignment:
+                MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Popular Products',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    '${displayedProducts.length} products',
+                    style: const TextStyle(
+                      color: Colors.grey,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
 
-          // Product grid
-          if (filteredProducts.isEmpty)
-            const SliverToBoxAdapter(
+          // No results message
+          if (displayedProducts.isEmpty)
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.all(30),
-                child: Center(
-                  child: Text('No products found'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 25,
+                  vertical: 45,
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.search_off,
+                      size: 65,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(height: 15),
+                    const Text(
+                      'No products found',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Try another search or category.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                    const SizedBox(height: 15),
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          selectedCategory = 'All';
+                        });
+                        clearSearch();
+                      },
+                      child: const Text('Clear Filters'),
+                    ),
+                  ],
                 ),
               ),
             )
           else
+          // Products grid
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverGrid(
                 delegate: SliverChildBuilderDelegate(
                       (context, index) {
-                    final product = filteredProducts[index];
+                    final product = displayedProducts[index];
 
                     return ProductCard(
                       product: product,
                       isFavorite:
                       widget.favorites.contains(product.id),
-                      onTap: () => openProductDetails(product),
+                      onTap: () =>
+                          openProductDetails(product),
                       onFavorite: () {
                         widget.onToggleFavorite(product);
                         setState(() {});
@@ -436,7 +523,8 @@ class _StoreHomePageState extends State<StoreHomePage> {
                       onAddToCart: () {
                         widget.onAddToCart(product);
 
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(
                           SnackBar(
                             content: Text(
                               '${product.name} added to cart',
@@ -446,7 +534,7 @@ class _StoreHomePageState extends State<StoreHomePage> {
                       },
                     );
                   },
-                  childCount: filteredProducts.length,
+                  childCount: displayedProducts.length,
                 ),
                 gridDelegate:
                 const SliverGridDelegateWithFixedCrossAxisCount(
@@ -466,6 +554,7 @@ class _StoreHomePageState extends State<StoreHomePage> {
     );
   }
 }
+
 
 // --------------------------------------------------
 // PRODUCT CARD
