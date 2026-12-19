@@ -1,9 +1,9 @@
 
 import 'package:flutter/material.dart';
-
+import 'services/api_service.dart';
 import 'models/product.dart';
 import 'models/cart_item.dart';
-import 'data/products_data.dart';
+
 
 const Color primaryColor = Color(0xFF6254E7);
 const Color backgroundColor = Color(0xFFF8F9FC);
@@ -23,14 +23,27 @@ class SimpleStoreApp extends StatefulWidget {
   State<SimpleStoreApp> createState() => _SimpleStoreAppState();
 }
 
+
+
 class _SimpleStoreAppState extends State<SimpleStoreApp> {
   int selectedIndex = 0;
 
-  // Product ID -> CartItem
   final Map<int, CartItem> cart = {};
-
-  // Favorite product IDs
   final Set<int> favorites = {};
+
+  late Future<List<Product>> productsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    productsFuture = ApiService.getProducts();
+  }
+
+  void retryLoadingProducts() {
+    setState(() {
+      productsFuture = ApiService.getProducts();
+    });
+  }
 
   int get cartCount {
     return cart.values.fold(
@@ -46,7 +59,6 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
     );
   }
 
-  // Add product to cart
   void addToCart(Product product) {
     setState(() {
       if (cart.containsKey(product.id)) {
@@ -64,7 +76,6 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
     });
   }
 
-  // Increase quantity
   void increaseQuantity(int productId) {
     setState(() {
       final item = cart[productId];
@@ -77,7 +88,6 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
     });
   }
 
-  // Decrease quantity
   void decreaseQuantity(int productId) {
     setState(() {
       final item = cart[productId];
@@ -94,14 +104,12 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
     });
   }
 
-  // Remove product from cart
   void removeFromCart(int productId) {
     setState(() {
       cart.remove(productId);
     });
   }
 
-  // Toggle favorite
   void toggleFavorite(Product product) {
     setState(() {
       if (favorites.contains(product.id)) {
@@ -114,29 +122,6 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      StoreHomePage(
-        favorites: favorites,
-        onToggleFavorite: toggleFavorite,
-        onAddToCart: addToCart,
-      ),
-      CartPage(
-        cart: cart,
-        onIncrease: increaseQuantity,
-        onDecrease: decreaseQuantity,
-        onRemove: removeFromCart,
-      ),
-      FavoritesPage(
-        favoriteProducts: products
-            .where((product) => favorites.contains(product.id))
-            .toList(),
-        favorites: favorites,
-        onToggleFavorite: toggleFavorite,
-        onAddToCart: addToCart,
-      ),
-      const ProfilePage(),
-    ];
-
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Simple Store',
@@ -153,9 +138,122 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
         ),
       ),
       home: Scaffold(
-        body: IndexedStack(
-          index: selectedIndex,
-          children: pages,
+        body: FutureBuilder<List<Product>>(
+          future: productsFuture,
+          builder: (context, snapshot) {
+            // Loading state
+            if (snapshot.connectionState ==
+                ConnectionState.waiting) {
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(
+                      color: primaryColor,
+                    ),
+                    SizedBox(height: 15),
+                    Text('Loading products...'),
+                  ],
+                ),
+              );
+            }
+
+            // Error state
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(25),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.wifi_off,
+                        size: 65,
+                        color: Colors.grey,
+                      ),
+                      const SizedBox(height: 15),
+                      const Text(
+                        'Something went wrong!',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Please check your internet connection and try again.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 18),
+                      ElevatedButton.icon(
+                        onPressed: retryLoadingProducts,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Try Again'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            // Empty state
+            final apiProducts = snapshot.data ?? [];
+
+            if (apiProducts.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.inventory_2_outlined,
+                      size: 65,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('No products available.'),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: retryLoadingProducts,
+                      child: const Text('Try Again'),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            // Success state
+            final pages = [
+              StoreHomePage(
+                productList: apiProducts,
+                favorites: favorites,
+                onToggleFavorite: toggleFavorite,
+                onAddToCart: addToCart,
+              ),
+              CartPage(
+                cart: cart,
+                onIncrease: increaseQuantity,
+                onDecrease: decreaseQuantity,
+                onRemove: removeFromCart,
+              ),
+              FavoritesPage(
+                favoriteProducts: apiProducts
+                    .where(
+                      (product) =>
+                      favorites.contains(product.id),
+                )
+                    .toList(),
+                favorites: favorites,
+                onToggleFavorite: toggleFavorite,
+                onAddToCart: addToCart,
+              ),
+              const ProfilePage(),
+            ];
+
+            return IndexedStack(
+              index: selectedIndex,
+              children: pages,
+            );
+          },
         ),
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: selectedIndex,
@@ -204,9 +302,11 @@ class StoreHomePage extends StatefulWidget {
   final Set<int> favorites;
   final Function(Product) onToggleFavorite;
   final Function(Product) onAddToCart;
+  final List<Product> productList;
 
   const StoreHomePage({
     super.key,
+    required this.productList,
     required this.favorites,
     required this.onToggleFavorite,
     required this.onAddToCart,
@@ -224,16 +324,20 @@ class _StoreHomePageState extends State<StoreHomePage> {
   String searchQuery = '';
   String selectedCategory = 'All';
 
-  final List<String> categories = [
-    'All',
-    'Electronics',
-    'Fashion',
-    'Home',
-  ];
+  List<String> get categories {
+    final apiCategories = widget.productList
+        .map((product) => product.category)
+        .toSet()
+        .toList();
+
+    apiCategories.sort();
+
+    return ['All', ...apiCategories];
+  }
 
   // Filter products by search and category
   List<Product> get filteredProducts {
-    return products.where((product) {
+    return widget.productList.where((product) {
       final query = searchQuery.trim().toLowerCase();
 
       final matchesSearch =

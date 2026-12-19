@@ -16,7 +16,7 @@ class Product {
     required this.image,
   });
 
-  // Convert Product object to Map
+  // Convert Product to JSON
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -28,15 +28,15 @@ class Product {
     };
   }
 
-  // Convert Map to Product object
+  // Convert API JSON to Product
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
       id: json['id'] as int,
-      name: json['name'] as String,
+      name: json['title'] as String,
       category: json['category'] as String,
       description: json['description'] as String,
       price: (json['price'] as num).toDouble(),
-      image: json['image'] as String,
+      image: json['thumbnail'] as String,
     );
   }
 }
