@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'services/api_service.dart';
 import 'models/product.dart';
 import 'models/cart_item.dart';
-
+import 'services/storage_service.dart';
 
 const Color primaryColor = Color(0xFF6254E7);
 const Color backgroundColor = Color(0xFFF8F9FC);
@@ -27,16 +27,40 @@ class SimpleStoreApp extends StatefulWidget {
 
 class _SimpleStoreAppState extends State<SimpleStoreApp> {
   int selectedIndex = 0;
-
-  final Map<int, CartItem> cart = {};
-  final Set<int> favorites = {};
+  bool isStorageLoaded = false;
+  Map<int, CartItem> cart = {};
+  Set<int> favorites = {};
 
   late Future<List<Product>> productsFuture;
+
+  Future<void> saveCartData() async {
+    await StorageService.saveCart(cart);
+  }
+
+  Future<void> saveFavoritesData() async {
+    await StorageService.saveFavorites(favorites);
+  }
+
+  Future<void> loadSavedData() async {
+    final savedCart = await StorageService.loadCart();
+    final savedFavorites = await StorageService.loadFavorites();
+
+    if (!mounted) return;
+
+    setState(() {
+      cart = savedCart;
+      favorites = savedFavorites;
+      isStorageLoaded = true;
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+
     productsFuture = ApiService.getProducts();
+
+    loadSavedData();
   }
 
   void retryLoadingProducts() {
@@ -74,6 +98,7 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
         );
       }
     });
+    saveCartData();
   }
 
   void increaseQuantity(int productId) {
@@ -86,6 +111,7 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
         );
       }
     });
+    saveCartData();
   }
 
   void decreaseQuantity(int productId) {
@@ -102,12 +128,14 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
         cart.remove(productId);
       }
     });
+    saveCartData();
   }
 
   void removeFromCart(int productId) {
     setState(() {
       cart.remove(productId);
     });
+    saveCartData();
   }
 
   void toggleFavorite(Product product) {
@@ -118,6 +146,7 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
         favorites.add(product.id);
       }
     });
+    saveFavoritesData();
   }
 
   @override
@@ -139,6 +168,7 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
       ),
       home: Scaffold(
         body: FutureBuilder<List<Product>>(
+
           future: productsFuture,
           builder: (context, snapshot) {
             // Loading state
@@ -218,6 +248,12 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
                     ),
                   ],
                 ),
+              );
+            }
+
+            if (!isStorageLoaded) {
+              return const Center(
+                child: CircularProgressIndicator(),
               );
             }
 

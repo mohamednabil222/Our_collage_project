@@ -29,14 +29,13 @@ class Product {
   }
 
   // Convert API JSON to Product
-  factory Product.fromJson(Map<String, dynamic> json) {
-    return Product(
-      id: json['id'] as int,
-      name: json['title'] as String,
-      category: json['category'] as String,
-      description: json['description'] as String,
-      price: (json['price'] as num).toDouble(),
-      image: json['thumbnail'] as String,
-    );
-  }
-}
+factory Product.fromJson(Map<String, dynamic> json) {
+  return Product(
+  id: json['id'] as int,
+  name: (json['name'] ?? json['title']) as String,
+  category: json['category'] as String,
+  description: json['description'] as String,
+  price: (json['price'] as num).toDouble(),
+  image: (json['image'] ?? json['thumbnail']) as String,
+  );
+}}
