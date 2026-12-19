@@ -1,234 +1,143 @@
 
 import 'package:flutter/material.dart';
-import 'services/api_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'models/product.dart';
 import 'models/cart_item.dart';
-import 'services/storage_service.dart';
+
+import 'providers/products_provider.dart';
+import 'providers/cart_provider.dart';
+import 'providers/favorites_provider.dart';
 
 const Color primaryColor = Color(0xFF6254E7);
 const Color backgroundColor = Color(0xFFF8F9FC);
 
 void main() {
-  runApp(const SimpleStoreApp());
+  runApp(
+    const ProviderScope(
+      child: SimpleStoreApp(),
+    ),
+  );
 }
 
 // --------------------------------------------------
 // MAIN APP
 // --------------------------------------------------
 
-class SimpleStoreApp extends StatefulWidget {
+class SimpleStoreApp extends ConsumerStatefulWidget {
   const SimpleStoreApp({super.key});
 
   @override
-  State<SimpleStoreApp> createState() => _SimpleStoreAppState();
+  ConsumerState<SimpleStoreApp> createState() =>
+      _SimpleStoreAppState();
 }
 
+class _SimpleStoreAppState
+    extends ConsumerState<SimpleStoreApp> {
 
-
-class _SimpleStoreAppState extends State<SimpleStoreApp> {
   int selectedIndex = 0;
-  bool isStorageLoaded = false;
-  Map<int, CartItem> cart = {};
-  Set<int> favorites = {};
-
-  late Future<List<Product>> productsFuture;
-
-  Future<void> saveCartData() async {
-    await StorageService.saveCart(cart);
-  }
-
-  Future<void> saveFavoritesData() async {
-    await StorageService.saveFavorites(favorites);
-  }
-
-  Future<void> loadSavedData() async {
-    final savedCart = await StorageService.loadCart();
-    final savedFavorites = await StorageService.loadFavorites();
-
-    if (!mounted) return;
-
-    setState(() {
-      cart = savedCart;
-      favorites = savedFavorites;
-      isStorageLoaded = true;
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-
-    productsFuture = ApiService.getProducts();
-
-    loadSavedData();
-  }
-
-  void retryLoadingProducts() {
-    setState(() {
-      productsFuture = ApiService.getProducts();
-    });
-  }
-
-  int get cartCount {
-    return cart.values.fold(
-      0,
-          (total, item) => total + item.quantity,
-    );
-  }
-
-  double get cartTotal {
-    return cart.values.fold(
-      0,
-          (total, item) => total + item.subtotal,
-    );
-  }
-
-  void addToCart(Product product) {
-    setState(() {
-      if (cart.containsKey(product.id)) {
-        final oldItem = cart[product.id]!;
-
-        cart[product.id] = oldItem.copyWith(
-          quantity: oldItem.quantity + 1,
-        );
-      } else {
-        cart[product.id] = CartItem(
-          product: product,
-          quantity: 1,
-        );
-      }
-    });
-    saveCartData();
-  }
-
-  void increaseQuantity(int productId) {
-    setState(() {
-      final item = cart[productId];
-
-      if (item != null) {
-        cart[productId] = item.copyWith(
-          quantity: item.quantity + 1,
-        );
-      }
-    });
-    saveCartData();
-  }
-
-  void decreaseQuantity(int productId) {
-    setState(() {
-      final item = cart[productId];
-
-      if (item == null) return;
-
-      if (item.quantity > 1) {
-        cart[productId] = item.copyWith(
-          quantity: item.quantity - 1,
-        );
-      } else {
-        cart.remove(productId);
-      }
-    });
-    saveCartData();
-  }
-
-  void removeFromCart(int productId) {
-    setState(() {
-      cart.remove(productId);
-    });
-    saveCartData();
-  }
-
-  void toggleFavorite(Product product) {
-    setState(() {
-      if (favorites.contains(product.id)) {
-        favorites.remove(product.id);
-      } else {
-        favorites.add(product.id);
-      }
-    });
-    saveFavoritesData();
-  }
 
   @override
   Widget build(BuildContext context) {
+
+    // Listen to providers
+    final productsAsync = ref.watch(productsProvider);
+
+    final cart = ref.watch(cartProvider);
+
+    final favorites = ref.watch(favoritesProvider);
+
+    final cartCount = ref.watch(cartCountProvider);
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Simple Store',
+
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: backgroundColor,
+
         colorScheme: ColorScheme.fromSeed(
           seedColor: primaryColor,
         ),
+
         appBarTheme: const AppBarTheme(
           backgroundColor: backgroundColor,
           elevation: 0,
           surfaceTintColor: Colors.transparent,
         ),
       ),
-      home: Scaffold(
-        body: FutureBuilder<List<Product>>(
 
-          future: productsFuture,
-          builder: (context, snapshot) {
-            // Loading state
-            if (snapshot.connectionState ==
-                ConnectionState.waiting) {
-              return const Center(
+      home: Scaffold(
+
+        body: productsAsync.when(
+
+          // Loading state
+          loading: () {
+            return const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(
+                    color: primaryColor,
+                  ),
+                  SizedBox(height: 15),
+                  Text('Loading products...'),
+                ],
+              ),
+            );
+          },
+
+          // Error state
+          error: (error, stackTrace) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(25),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircularProgressIndicator(
-                      color: primaryColor,
+                    const Icon(
+                      Icons.wifi_off,
+                      size: 65,
+                      color: Colors.grey,
                     ),
-                    SizedBox(height: 15),
-                    Text('Loading products...'),
+
+                    const SizedBox(height: 15),
+
+                    const Text(
+                      'Something went wrong!',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    const Text(
+                      'Please check your internet connection and try again.',
+                      textAlign: TextAlign.center,
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        ref.invalidate(productsProvider);
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Try Again'),
+                    ),
                   ],
                 ),
-              );
-            }
+              ),
+            );
+          },
 
-            // Error state
-            if (snapshot.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(25),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.wifi_off,
-                        size: 65,
-                        color: Colors.grey,
-                      ),
-                      const SizedBox(height: 15),
-                      const Text(
-                        'Something went wrong!',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Please check your internet connection and try again.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 18),
-                      ElevatedButton.icon(
-                        onPressed: retryLoadingProducts,
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Try Again'),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
+          // Success state
+          data: (apiProducts) {
 
             // Empty state
-            final apiProducts = snapshot.data ?? [];
-
             if (apiProducts.isEmpty) {
               return Center(
                 child: Column(
@@ -239,11 +148,17 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
                       size: 65,
                       color: Colors.grey,
                     ),
+
                     const SizedBox(height: 12),
+
                     const Text('No products available.'),
+
                     const SizedBox(height: 12),
+
                     ElevatedButton(
-                      onPressed: retryLoadingProducts,
+                      onPressed: () {
+                        ref.invalidate(productsProvider);
+                      },
                       child: const Text('Try Again'),
                     ),
                   ],
@@ -251,26 +166,51 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
               );
             }
 
-            if (!isStorageLoaded) {
-              return const Center(
-                child: CircularProgressIndicator(),
-              );
-            }
-
-            // Success state
+            // App pages
             final pages = [
+
+              // HOME
               StoreHomePage(
                 productList: apiProducts,
                 favorites: favorites,
-                onToggleFavorite: toggleFavorite,
-                onAddToCart: addToCart,
+
+                onToggleFavorite: (product) {
+                  ref
+                      .read(favoritesProvider.notifier)
+                      .toggleFavorite(product.id);
+                },
+
+                onAddToCart: (product) {
+                  ref
+                      .read(cartProvider.notifier)
+                      .addToCart(product);
+                },
               ),
+
+              // CART
               CartPage(
                 cart: cart,
-                onIncrease: increaseQuantity,
-                onDecrease: decreaseQuantity,
-                onRemove: removeFromCart,
+
+                onIncrease: (productId) {
+                  ref
+                      .read(cartProvider.notifier)
+                      .increaseQuantity(productId);
+                },
+
+                onDecrease: (productId) {
+                  ref
+                      .read(cartProvider.notifier)
+                      .decreaseQuantity(productId);
+                },
+
+                onRemove: (productId) {
+                  ref
+                      .read(cartProvider.notifier)
+                      .removeFromCart(productId);
+                },
               ),
+
+              // FAVORITES
               FavoritesPage(
                 favoriteProducts: apiProducts
                     .where(
@@ -278,10 +218,23 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
                       favorites.contains(product.id),
                 )
                     .toList(),
+
                 favorites: favorites,
-                onToggleFavorite: toggleFavorite,
-                onAddToCart: addToCart,
+
+                onToggleFavorite: (product) {
+                  ref
+                      .read(favoritesProvider.notifier)
+                      .toggleFavorite(product.id);
+                },
+
+                onAddToCart: (product) {
+                  ref
+                      .read(cartProvider.notifier)
+                      .addToCart(product);
+                },
               ),
+
+              // PROFILE
               const ProfilePage(),
             ];
 
@@ -291,32 +244,46 @@ class _SimpleStoreAppState extends State<SimpleStoreApp> {
             );
           },
         ),
+
+        // BOTTOM NAVIGATION
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: selectedIndex,
+
           onTap: (index) {
             setState(() {
               selectedIndex = index;
             });
           },
+
           type: BottomNavigationBarType.fixed,
+
           selectedItemColor: primaryColor,
           unselectedItemColor: Colors.grey,
+
           items: [
+
             const BottomNavigationBarItem(
               icon: Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home),
               label: 'Home',
             ),
+
             BottomNavigationBarItem(
-              icon: const Icon(Icons.shopping_cart_outlined),
-              activeIcon: const Icon(Icons.shopping_cart),
+              icon: const Icon(
+                Icons.shopping_cart_outlined,
+              ),
+              activeIcon: const Icon(
+                Icons.shopping_cart,
+              ),
               label: 'Cart ($cartCount)',
             ),
+
             const BottomNavigationBarItem(
               icon: Icon(Icons.favorite_border),
               activeIcon: Icon(Icons.favorite),
               label: 'Favorites',
             ),
+
             const BottomNavigationBarItem(
               icon: Icon(Icons.person_outline),
               activeIcon: Icon(Icons.person),
